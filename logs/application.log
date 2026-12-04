@@ -1,0 +1,88 @@
+2026-12-04T17:40:26.481+02:00  INFO 9092 --- [TaskAppEncryption] [main] c.D.T.TaskAppEncryptionApplication       : Starting TaskAppEncryptionApplication using Java 21.0.5 with PID 9092 (/Users/lucian/Desktop/TaskAppEncryption/target/classes started by lucian in /Users/lucian/Desktop/TaskAppEncryption)
+2026-12-04T17:40:26.482+02:00  INFO 9092 --- [TaskAppEncryption] [main] c.D.T.TaskAppEncryptionApplication       : No active profile set, falling back to 1 default profile: "default"
+2026-12-04T17:40:26.719+02:00  INFO 9092 --- [TaskAppEncryption] [main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-04T17:40:26.727+02:00  INFO 9092 --- [TaskAppEncryption] [main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 4 ms. Found 0 JPA repository interfaces.
+2026-12-04T17:40:26.921+02:00  INFO 9092 --- [TaskAppEncryption] [main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8080 (http)
+2026-12-04T17:40:26.929+02:00  INFO 9092 --- [TaskAppEncryption] [main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-04T17:40:26.929+02:00  INFO 9092 --- [TaskAppEncryption] [main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-12-04T17:40:26.953+02:00  INFO 9092 --- [TaskAppEncryption] [main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 452 ms
+2026-12-04T17:40:27.021+02:00  INFO 9092 --- [TaskAppEncryption] [main] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-04T17:40:27.050+02:00  INFO 9092 --- [TaskAppEncryption] [main] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.4.15.Final
+2026-12-04T17:40:27.271+02:00  INFO 9092 --- [TaskAppEncryption] [main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-04T17:40:27.289+02:00  INFO 9092 --- [TaskAppEncryption] [main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-04T17:40:27.369+02:00  INFO 9092 --- [TaskAppEncryption] [main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@137a4b54
+2026-12-04T17:40:27.370+02:00  INFO 9092 --- [TaskAppEncryption] [main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-04T17:40:27.408+02:00  INFO 9092 --- [TaskAppEncryption] [main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://localhost:5432/daemon_db]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 17.12
+	Default catalog/schema: daemon_db/public
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-04T17:40:27.585+02:00  INFO 9092 --- [TaskAppEncryption] [main] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-04T17:40:27.610+02:00  INFO 9092 --- [TaskAppEncryption] [main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-04T17:40:27.799+02:00  WARN 9092 --- [TaskAppEncryption] [main] .s.a.UserDetailsServiceAutoConfiguration : 
+
+Using generated security password: ff531557-ca64-48c2-82bd-a4417e310d6e
+
+This generated password is for development use only. Your security configuration must be updated before running your application in production.
+
+2026-12-04T17:40:27.821+02:00  INFO 9092 --- [TaskAppEncryption] [main] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2026-12-04T17:40:27.898+02:00  INFO 9092 --- [TaskAppEncryption] [main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8080 (http) with context path '/'
+2026-12-04T17:40:27.901+02:00  INFO 9092 --- [TaskAppEncryption] [main] c.D.T.TaskAppEncryptionApplication       : Started TaskAppEncryptionApplication in 1.659 seconds (process running for 1.829)
+2026-12-04T17:41:41.567+02:00  INFO 9092 --- [TaskAppEncryption] [SpringApplicationShutdownHook] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-04T17:41:41.576+02:00  INFO 9092 --- [TaskAppEncryption] [tomcat-shutdown] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-12-04T17:41:41.583+02:00  INFO 9092 --- [TaskAppEncryption] [SpringApplicationShutdownHook] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-04T17:41:41.585+02:00  INFO 9092 --- [TaskAppEncryption] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-04T17:41:41.588+02:00  INFO 9092 --- [TaskAppEncryption] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
+2026-12-04T17:45:30.617+02:00  INFO 9906 --- [TaskAppEncryption] [main] c.D.T.TaskAppEncryptionApplication       : Starting TaskAppEncryptionApplication using Java 21.0.5 with PID 9906 (/Users/lucian/Desktop/TaskAppEncryption/target/classes started by lucian in /Users/lucian/Desktop/TaskAppEncryption)
+2026-12-04T17:45:30.618+02:00  INFO 9906 --- [TaskAppEncryption] [main] c.D.T.TaskAppEncryptionApplication       : No active profile set, falling back to 1 default profile: "default"
+2026-12-04T17:45:30.857+02:00  INFO 9906 --- [TaskAppEncryption] [main] .s.d.r.c.RepositoryConfigurationDelegate : Bootstrapping Spring Data JPA repositories in DEFAULT mode.
+2026-12-04T17:45:30.865+02:00  INFO 9906 --- [TaskAppEncryption] [main] .s.d.r.c.RepositoryConfigurationDelegate : Finished Spring Data repository scanning in 4 ms. Found 0 JPA repository interfaces.
+2026-12-04T17:45:31.106+02:00  INFO 9906 --- [TaskAppEncryption] [main] o.s.boot.tomcat.TomcatWebServer          : Tomcat initialized with port 8443 (https)
+2026-12-04T17:45:31.114+02:00  INFO 9906 --- [TaskAppEncryption] [main] o.apache.catalina.core.StandardService   : Starting service [Tomcat]
+2026-12-04T17:45:31.114+02:00  INFO 9906 --- [TaskAppEncryption] [main] o.apache.catalina.core.StandardEngine    : Starting Servlet engine: [Apache Tomcat/11.0.27]
+2026-12-04T17:45:31.134+02:00  INFO 9906 --- [TaskAppEncryption] [main] b.w.c.s.WebApplicationContextInitializer : Root WebApplicationContext: initialization completed in 498 ms
+2026-12-04T17:45:31.203+02:00  INFO 9906 --- [TaskAppEncryption] [main] org.hibernate.orm.jpa                    : HHH008540: Processing PersistenceUnitInfo [name: default]
+2026-12-04T17:45:31.231+02:00  INFO 9906 --- [TaskAppEncryption] [main] org.hibernate.orm.core                   : HHH000001: Hibernate ORM core version 7.4.15.Final
+2026-12-04T17:45:31.410+02:00  INFO 9906 --- [TaskAppEncryption] [main] o.s.o.j.p.SpringPersistenceUnitInfo      : No LoadTimeWeaver setup: ignoring JPA class transformer
+2026-12-04T17:45:31.425+02:00  INFO 9906 --- [TaskAppEncryption] [main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Starting...
+2026-12-04T17:45:31.508+02:00  INFO 9906 --- [TaskAppEncryption] [main] com.zaxxer.hikari.pool.HikariPool        : HikariPool-1 - Added connection org.postgresql.jdbc.PgConnection@11f3400c
+2026-12-04T17:45:31.509+02:00  INFO 9906 --- [TaskAppEncryption] [main] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Start completed.
+2026-12-04T17:45:31.557+02:00  INFO 9906 --- [TaskAppEncryption] [main] org.hibernate.orm.connections.pooling    : HHH10001005: Database info:
+	Database JDBC URL [jdbc:postgresql://localhost:5432/daemon_db]
+	Database driver: PostgreSQL JDBC Driver
+	Database dialect: PostgreSQLDialect
+	Database version: 17.12
+	Default catalog/schema: daemon_db/public
+	Autocommit mode: undefined/unknown
+	Isolation level: READ_COMMITTED [default READ_COMMITTED]
+	JDBC fetch size: none
+	Pool: DataSourceConnectionProvider
+	Minimum pool size: undefined/unknown
+	Maximum pool size: undefined/unknown
+2026-12-04T17:45:31.766+02:00  INFO 9906 --- [TaskAppEncryption] [main] org.hibernate.orm.core                   : HHH000489: No JTA platform available (set 'hibernate.transaction.jta.platform' to enable JTA platform integration)
+2026-12-04T17:45:31.797+02:00  INFO 9906 --- [TaskAppEncryption] [main] j.LocalContainerEntityManagerFactoryBean : Initialized JPA EntityManagerFactory for persistence unit 'default'
+2026-12-04T17:45:31.962+02:00  WARN 9906 --- [TaskAppEncryption] [main] .s.a.UserDetailsServiceAutoConfiguration : 
+
+Using generated security password: 62c1ef85-0ecc-4d22-8d15-eafdbc9e969b
+
+This generated password is for development use only. Your security configuration must be updated before running your application in production.
+
+2026-12-04T17:45:31.979+02:00  INFO 9906 --- [TaskAppEncryption] [main] r$InitializeUserDetailsManagerConfigurer : Global AuthenticationManager configured with UserDetailsService bean with name inMemoryUserDetailsManager
+2026-12-04T17:45:32.164+02:00  INFO 9906 --- [TaskAppEncryption] [main] o.a.t.util.net.NioEndpoint.certificate   : Connector [https-jsse-nio-0.0.0.0-8443], TLS virtual host [_default_], certificate type [UNDEFINED] configured from keystore [Set directly - location unknown] using alias [daemon] with trust store [null]
+2026-12-04T17:45:32.170+02:00  INFO 9906 --- [TaskAppEncryption] [main] o.s.boot.tomcat.TomcatWebServer          : Tomcat started on port 8443 (https) with context path '/'
+2026-12-04T17:45:32.173+02:00  INFO 9906 --- [TaskAppEncryption] [main] c.D.T.TaskAppEncryptionApplication       : Started TaskAppEncryptionApplication in 1.764 seconds (process running for 1.913)
+2026-12-04T17:45:57.376+02:00  INFO 9906 --- [TaskAppEncryption] [https-jsse-nio-0.0.0.0-8443-exec-3] o.a.c.c.C.[Tomcat].[localhost].[/]       : Initializing Spring DispatcherServlet 'dispatcherServlet'
+2026-12-04T17:45:57.376+02:00  INFO 9906 --- [TaskAppEncryption] [https-jsse-nio-0.0.0.0-8443-exec-3] o.s.web.servlet.DispatcherServlet        : Initializing Servlet 'dispatcherServlet'
+2026-12-04T17:45:57.387+02:00  INFO 9906 --- [TaskAppEncryption] [https-jsse-nio-0.0.0.0-8443-exec-3] o.s.web.servlet.DispatcherServlet        : Completed initialization in 11 ms
+2026-12-04T18:02:20.399+02:00  INFO 9906 --- [TaskAppEncryption] [SpringApplicationShutdownHook] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-04T18:02:20.404+02:00  INFO 9906 --- [TaskAppEncryption] [tomcat-shutdown] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-12-04T18:02:20.416+02:00  INFO 9906 --- [TaskAppEncryption] [SpringApplicationShutdownHook] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-04T18:02:20.418+02:00  INFO 9906 --- [TaskAppEncryption] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-04T18:02:20.422+02:00  INFO 9906 --- [TaskAppEncryption] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.
