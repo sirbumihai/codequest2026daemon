@@ -31,3 +31,14 @@ build/
 
 ### VS Code ###
 .vscode/
+.env
+*.p12
+*.jks
+*.key
+*.pem
+
+logs/
+.idea/
+
+.DS_Store
+
