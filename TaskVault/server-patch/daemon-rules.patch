@@ -1,0 +1,249 @@
+diff --git a/src/main/java/com/Daemon/TaskAppEncryption/controller/UserController.java b/src/main/java/com/Daemon/TaskAppEncryption/controller/UserController.java
+index ac551a3..c952cc4 100644
+--- a/src/main/java/com/Daemon/TaskAppEncryption/controller/UserController.java
++++ b/src/main/java/com/Daemon/TaskAppEncryption/controller/UserController.java
+@@ -14,5 +14,6 @@ public class UserController {
+     private final UserService users;
+     @GetMapping("/api/users") public List<PublicUser> list() { return users.list(); }
+     @GetMapping("/api/users/{id}") public PublicUser get(@PathVariable UUID id) { return users.get(id); }
++    @DeleteMapping("/api/admin/users/{id}") public PublicUser deactivate(Authentication a,@PathVariable UUID id) { return users.deactivate(a.getName(),id); }
+     @PatchMapping("/api/admin/users/{id}/role") public PublicUser role(Authentication a,@PathVariable UUID id,@Valid @RequestBody RoleRequest r) { return users.changeRole(a.getName(),id,r.role()); }
+ }
+diff --git a/src/main/java/com/Daemon/TaskAppEncryption/dto/ApiModels.java b/src/main/java/com/Daemon/TaskAppEncryption/dto/ApiModels.java
+index ada2acb..5635a07 100644
+--- a/src/main/java/com/Daemon/TaskAppEncryption/dto/ApiModels.java
++++ b/src/main/java/com/Daemon/TaskAppEncryption/dto/ApiModels.java
+@@ -9,7 +9,7 @@ import com.Daemon.TaskAppEncryption.enums.TaskStatus;
+ import com.Daemon.TaskAppEncryption.enums.AuditAction;
+ public final class ApiModels {
+     private ApiModels() {}
+-    public record PublicUser(UUID id, String username, Role role, String publicKeyEnc, String publicKeySign) {}
++    public record PublicUser(UUID id, String username, Role role, String publicKeyEnc, String publicKeySign, boolean active) {}
+     public record RoleRequest(@NotNull Role role) {}
+     public record GroupRequest(@NotBlank @Size(max=100) String name, UUID managerId) {}
+     public record GroupView(UUID id, String name, UUID managerId, List<PublicUser> members) {}
+diff --git a/src/main/java/com/Daemon/TaskAppEncryption/entity/User.java b/src/main/java/com/Daemon/TaskAppEncryption/entity/User.java
+index a9cd0d9..d7bbbe6 100644
+--- a/src/main/java/com/Daemon/TaskAppEncryption/entity/User.java
++++ b/src/main/java/com/Daemon/TaskAppEncryption/entity/User.java
+@@ -35,6 +35,12 @@ public class User {
+             columnDefinition = "TEXT")
+     private String publicKeyEnc;
+ 
++    /** Soft delete: un cont dezactivat nu se mai poate autentifica și nu mai poate primi task-uri,
++     *  dar istoricul (task-uri, delegări, audit) rămâne consistent. */
++    @Column(name = "active", nullable = false, columnDefinition = "boolean not null default true")
++    @Builder.Default
++    private boolean active = true;
++
+     @Column(name = "public_key_sign",
+             nullable = false,
+             columnDefinition = "TEXT")
+diff --git a/src/main/java/com/Daemon/TaskAppEncryption/enums/AuditAction.java b/src/main/java/com/Daemon/TaskAppEncryption/enums/AuditAction.java
+index 7c4d6f7..0ddb488 100644
+--- a/src/main/java/com/Daemon/TaskAppEncryption/enums/AuditAction.java
++++ b/src/main/java/com/Daemon/TaskAppEncryption/enums/AuditAction.java
+@@ -11,5 +11,7 @@ public enum AuditAction {
+     DELEGATE_TASK,
+     UPDATE_TASK_STATUS,
+     CLOSE_TASK,
+-    ACCESS_DENIED
++    ACCESS_DENIED,
++    CHANGE_ROLE,
++    DEACTIVATE_USER
+ }
+\ No newline at end of file
+diff --git a/src/main/java/com/Daemon/TaskAppEncryption/repository/UserRepository.java b/src/main/java/com/Daemon/TaskAppEncryption/repository/UserRepository.java
+index e6438b7..ca715f7 100644
+--- a/src/main/java/com/Daemon/TaskAppEncryption/repository/UserRepository.java
++++ b/src/main/java/com/Daemon/TaskAppEncryption/repository/UserRepository.java
+@@ -2,6 +2,7 @@ package com.Daemon.TaskAppEncryption.repository;
+ 
+ import com.Daemon.TaskAppEncryption.entity.User;
+ import org.springframework.data.jpa.repository.JpaRepository;
++import org.springframework.data.jpa.repository.Query;
+ 
+ import java.util.Optional;
+ import java.util.UUID;
+@@ -11,4 +12,11 @@ public interface UserRepository extends JpaRepository<User, UUID> {
+     Optional<User> findByUsername(String username);
+ 
+     boolean existsByUsername(String username);
++
++    /**
++     * Lock Postgres valabil până la sfârșitul tranzacției curente: serializează înregistrările,
++     * ca două cereri simultane pe o bază goală să nu devină amândouă ADMIN.
++     */
++    @Query(value = "SELECT 1 FROM (SELECT pg_advisory_xact_lock(724001)) AS registration_lock", nativeQuery = true)
++    Integer lockRegistration();
+ }
+\ No newline at end of file
+diff --git a/src/main/java/com/Daemon/TaskAppEncryption/security/CustomUserDetailsService.java b/src/main/java/com/Daemon/TaskAppEncryption/security/CustomUserDetailsService.java
+index 5f14c70..fd948a8 100644
+--- a/src/main/java/com/Daemon/TaskAppEncryption/security/CustomUserDetailsService.java
++++ b/src/main/java/com/Daemon/TaskAppEncryption/security/CustomUserDetailsService.java
+@@ -26,6 +26,7 @@ public class CustomUserDetailsService implements UserDetailsService {
+                 .withUsername(user.getUsername())
+                 .password(user.getPasswordHash())
+                 .roles(user.getRole().name())
++                .disabled(!user.isActive())
+                 .build();
+     }
+ }
+\ No newline at end of file
+diff --git a/src/main/java/com/Daemon/TaskAppEncryption/service/AuthService.java b/src/main/java/com/Daemon/TaskAppEncryption/service/AuthService.java
+index c36a317..a7cc727 100644
+--- a/src/main/java/com/Daemon/TaskAppEncryption/service/AuthService.java
++++ b/src/main/java/com/Daemon/TaskAppEncryption/service/AuthService.java
+@@ -16,16 +16,26 @@ import java.nio.charset.StandardCharsets;
+ import static com.Daemon.TaskAppEncryption.service.ApiAccess.*;
+ @Service @RequiredArgsConstructor
+ public class AuthService {
++    private static final org.slf4j.Logger LOG=org.slf4j.LoggerFactory.getLogger(AuthService.class);
+     private final UserRepository userRepository;
+     private final PasswordEncoder passwordEncoder;
+     private final CryptoFormat crypto;
+     private final AuditService audit;
++    /**
++     * Primul cont creat vreodată (tabela users goală) devine ADMIN; toate celelalte sunt USER.
++     * Rolul nu vine niciodată din cerere. Advisory lock-ul face verificarea „e primul?” atomică.
++     */
+     @Transactional public UserResponse register(RegisterRequest r) {
++        userRepository.lockRegistration();
+         require(!userRepository.existsByUsername(r.username()),HttpStatus.CONFLICT,"Username already exists");
+         require(r.password().getBytes(StandardCharsets.UTF_8).length<=72,HttpStatus.BAD_REQUEST,"Password exceeds BCrypt limit");
+         crypto.validateKeys(r.publicKeyEnc(),r.publicKeySign());
+-        User u=userRepository.saveAndFlush(User.builder().username(r.username()).passwordHash(passwordEncoder.encode(r.password())).role(Role.USER).publicKeyEnc(r.publicKeyEnc()).publicKeySign(r.publicKeySign()).build());
+-        audit.record(u,AuditAction.REGISTER,u.getId()); return toResponse(u);
++        boolean firstUser=userRepository.count()==0;
++        Role role=firstUser?Role.ADMIN:Role.USER;
++        User u=userRepository.saveAndFlush(User.builder().username(r.username()).passwordHash(passwordEncoder.encode(r.password())).role(role).publicKeyEnc(r.publicKeyEnc()).publicKeySign(r.publicKeySign()).build());
++        audit.record(u,AuditAction.REGISTER,u.getId());
++        if(firstUser) { audit.record(u,AuditAction.CHANGE_ROLE,u.getId()); LOG.warn("Bootstrap: first registered user '{}' is ADMIN",u.getUsername()); }
++        return toResponse(u);
+     }
+     @Transactional(readOnly=true) public UserResponse getCurrentUser(String username) { return toResponse(find(username)); }
+     @Transactional public UserResponse login(String username) { User u=find(username); audit.record(u,AuditAction.LOGIN,u.getId()); return toResponse(u); }
+diff --git a/src/main/java/com/Daemon/TaskAppEncryption/service/GroupService.java b/src/main/java/com/Daemon/TaskAppEncryption/service/GroupService.java
+index 411b278..ac308d8 100644
+--- a/src/main/java/com/Daemon/TaskAppEncryption/service/GroupService.java
++++ b/src/main/java/com/Daemon/TaskAppEncryption/service/GroupService.java
+@@ -30,6 +30,7 @@ public class GroupService {
+     private void manage(User actor,Group g) { require(actor.getRole()==Role.ADMIN || (actor.getRole()==Role.MANAGER && actor.getId().equals(g.getManager().getId())),HttpStatus.FORBIDDEN,"Group manager required"); }
+     @Transactional public GroupView add(String name,UUID id,UUID userId) {
+         User actor=access.actor(name); Group g=group(id); manage(actor,g); User u=access.user(userId);
++        require(u.isActive(),HttpStatus.CONFLICT,"User is deactivated");
+         require(!members.existsById(new GroupMemberId(id,userId)),HttpStatus.CONFLICT,"Already a member");
+         members.save(new GroupMember(new GroupMemberId(id,userId),g,u)); audit.record(actor,AuditAction.ADD_GROUP_MEMBER,id); return view(g);
+     }
+diff --git a/src/main/java/com/Daemon/TaskAppEncryption/service/TaskService.java b/src/main/java/com/Daemon/TaskAppEncryption/service/TaskService.java
+index 9da3214..5b7250f 100644
+--- a/src/main/java/com/Daemon/TaskAppEncryption/service/TaskService.java
++++ b/src/main/java/com/Daemon/TaskAppEncryption/service/TaskService.java
+@@ -29,11 +29,18 @@ public class TaskService {
+     private TaskKey ownKey(Task t,User u) { return keys.findById(new TaskKeyId(t.getId(),u.getId())).orElseThrow(()->error(HttpStatus.FORBIDDEN,"Not a task participant")); }
+     private TaskView view(TaskKey k) { Task t=k.getTask(); return new TaskView(t.getId(),t.getCreator().getId(),t.getEncryptedPayload(),t.getIvNonce(),t.getAuthTag(),t.getSignature(),t.getStatus(),t.getCreatedAt(),k.getEncryptedTek()); }
+     private record Destination(User user,Group group,List<User> users) {}
++    /** Ierarhia rolurilor: un task se poate aloca/delega doar către același nivel sau mai jos. */
++    private static int rank(Role r) { return switch(r) { case USER -> 0; case MANAGER -> 1; case ADMIN -> 2; }; }
++    private void requireAllowedRecipients(User actor,Destination d) {
++        for(User u:d.users()) {
++            require(rank(u.getRole())<=rank(actor.getRole()),HttpStatus.FORBIDDEN,"Cannot assign tasks to a higher role: "+u.getUsername());
++        }
++    }
+     private Destination resolve(Recipient r) {
+         require((r.userId()==null)!=(r.groupId()==null),HttpStatus.BAD_REQUEST,"Specify exactly one recipient");
+-        if(r.userId()!=null) { User u=access.user(r.userId()); return new Destination(u,null,List.of(u)); }
++        if(r.userId()!=null) { User u=access.user(r.userId()); require(u.isActive(),HttpStatus.CONFLICT,"User is deactivated"); return new Destination(u,null,List.of(u)); }
+         Group g=groups.group(r.groupId());
+-        List<User> users=members.findAllByGroup_Id(g.getId()).stream().map(GroupMember::getUser).toList();
++        List<User> users=members.findAllByGroup_Id(g.getId()).stream().map(GroupMember::getUser).filter(User::isActive).toList();
+         require(!users.isEmpty(),HttpStatus.BAD_REQUEST,"Empty group"); return new Destination(null,g,users);
+     }
+     private Map<UUID,String> validateKeys(List<WrappedKey> input,Set<UUID> expected) {
+@@ -60,6 +67,7 @@ public class TaskService {
+         Destination d=resolve(r.recipient());
+         if(d.group()!=null) d=new Destination(null,d.group(),d.users().stream().filter(u->!u.getId().equals(actor.getId())).toList());
+         require(!d.users().isEmpty(),HttpStatus.BAD_REQUEST,"No new recipients");
++        requireAllowedRecipients(actor,d);
+         Set<UUID> expected=new HashSet<>(); expected.add(actor.getId());
+         for(User u:d.users()) require(expected.add(u.getId()),HttpStatus.BAD_REQUEST,"Creator cannot assign to self");
+         Map<UUID,String> map=validateKeys(r.keys(),expected);
+@@ -73,7 +81,7 @@ public class TaskService {
+         require(parent.getTask().getId().equals(id),HttpStatus.BAD_REQUEST,"Parent belongs to another task");
+         require(recipients.existsByAssignment_IdAndUser_Id(parent.getId(),actor.getId()),HttpStatus.FORBIDDEN,"Only recipient of parent may delegate");
+         require(parent.getDepth()<3,HttpStatus.CONFLICT,"Maximum depth reached");
+-        Destination d=resolve(r.recipient()); Set<UUID> expected=new HashSet<>();
++        Destination d=resolve(r.recipient()); requireAllowedRecipients(actor,d); Set<UUID> expected=new HashSet<>();
+         for(User u:d.users()) {
+             require(!keys.existsById(new TaskKeyId(id,u.getId())) && !recipients.existsByTask_IdAndUser_Id(id,u.getId()),HttpStatus.CONFLICT,"Recipient already has task"); expected.add(u.getId());
+         }
+@@ -89,6 +97,8 @@ public class TaskService {
+     }
+     @Transactional public TaskView status(String name,UUID id,TaskStatus next) {
+         User actor=access.actor(name); Task t=locked(id); TaskKey key=ownKey(t,actor); TaskStatus old=t.getStatus();
++        // Statusul îl schimbă doar cine a PRIMIT task-ul (destinatarii), nu creatorul/managerul care l-a alocat.
++        require(recipients.existsByTask_IdAndUser_Id(id,actor.getId()),HttpStatus.FORBIDDEN,"Only assignees can change the task status");
+         if(old==next) return view(key);
+         require((old==TaskStatus.OPEN && next==TaskStatus.PENDING) || (old==TaskStatus.PENDING && next==TaskStatus.CLOSED),HttpStatus.CONFLICT,"Allowed transitions: OPEN -> PENDING -> CLOSED");
+         t.setStatus(next);
+diff --git a/src/main/java/com/Daemon/TaskAppEncryption/service/UserService.java b/src/main/java/com/Daemon/TaskAppEncryption/service/UserService.java
+index bba9c2d..fe2f4f4 100644
+--- a/src/main/java/com/Daemon/TaskAppEncryption/service/UserService.java
++++ b/src/main/java/com/Daemon/TaskAppEncryption/service/UserService.java
+@@ -1,7 +1,10 @@
+ package com.Daemon.TaskAppEncryption.service;
+ 
+ import com.Daemon.TaskAppEncryption.entity.User;
++import com.Daemon.TaskAppEncryption.enums.AuditAction;
+ import com.Daemon.TaskAppEncryption.enums.Role;
++import com.Daemon.TaskAppEncryption.repository.GroupMemberRepository;
++import com.Daemon.TaskAppEncryption.repository.GroupRepository;
+ import com.Daemon.TaskAppEncryption.repository.UserRepository;
+ import com.Daemon.TaskAppEncryption.dto.ApiModels.*;
+ import lombok.RequiredArgsConstructor;
+@@ -13,13 +16,42 @@ import static com.Daemon.TaskAppEncryption.service.ApiAccess.*;
+ @Service @RequiredArgsConstructor
+ public class UserService {
+     private final UserRepository users;
++    private final GroupRepository groups;
++    private final GroupMemberRepository members;
+     private final ApiAccess access;
+-    public static PublicUser view(User u) { return new PublicUser(u.getId(),u.getUsername(),u.getRole(),u.getPublicKeyEnc(),u.getPublicKeySign()); }
++    private final AuditService audit;
++    public static PublicUser view(User u) { return new PublicUser(u.getId(),u.getUsername(),u.getRole(),u.getPublicKeyEnc(),u.getPublicKeySign(),u.isActive()); }
+     @Transactional(readOnly=true) public List<PublicUser> list() { return users.findAll().stream().map(UserService::view).toList(); }
+     @Transactional(readOnly=true) public PublicUser get(UUID id) { return view(access.user(id)); }
++
++    /**
++     * Rolul ADMIN NU se poate acorda prin API: există doar prin bootstrap direct în baza de date.
++     * Un admin poate face USER <-> MANAGER, dar nu poate crea alți admini și nu poate modifica un alt admin.
++     */
+     @Transactional public PublicUser changeRole(String actor,UUID id,Role role) {
+         User admin=access.actor(actor); require(admin.getRole()==Role.ADMIN,HttpStatus.FORBIDDEN,"Admin required");
+         require(!admin.getId().equals(id),HttpStatus.BAD_REQUEST,"Cannot change own role");
+-        User target=access.user(id); target.setRole(role); return view(target);
++        require(role!=Role.ADMIN,HttpStatus.FORBIDDEN,"ADMIN role can only be granted directly in the database");
++        User target=access.user(id);
++        require(target.isActive(),HttpStatus.CONFLICT,"User is deactivated");
++        require(target.getRole()!=Role.ADMIN,HttpStatus.FORBIDDEN,"Cannot change another admin");
++        require(role!=Role.USER || groups.findAllByManager_Id(id).isEmpty(),HttpStatus.CONFLICT,"User still manages groups; reassign them first");
++        target.setRole(role); audit.record(admin,AuditAction.CHANGE_ROLE,id); return view(target);
++    }
++
++    /**
++     * „Ștergere” = dezactivare (soft delete). Ștergerea fizică ar rupe cheile străine (task-uri create, delegări,
++     * notificări, audit) și ar distruge urma de audit. Contul dezactivat nu mai trece de autentificare,
++     * iese din toate grupurile și nu mai poate primi task-uri.
++     */
++    @Transactional public PublicUser deactivate(String actor,UUID id) {
++        User admin=access.actor(actor); require(admin.getRole()==Role.ADMIN,HttpStatus.FORBIDDEN,"Admin required");
++        require(!admin.getId().equals(id),HttpStatus.BAD_REQUEST,"Cannot deactivate yourself");
++        User target=access.user(id);
++        require(target.getRole()!=Role.ADMIN,HttpStatus.FORBIDDEN,"Cannot deactivate an admin");
++        require(target.isActive(),HttpStatus.CONFLICT,"User already deactivated");
++        require(groups.findAllByManager_Id(id).isEmpty(),HttpStatus.CONFLICT,"User manages groups; reassign or delete them first");
++        members.deleteAll(members.findAllByUser_Id(id));
++        target.setActive(false); audit.record(admin,AuditAction.DEACTIVATE_USER,id); return view(target);
+     }
+ }
