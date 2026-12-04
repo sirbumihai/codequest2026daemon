@@ -1,1 +1,0 @@
-# codequest2026daemon
