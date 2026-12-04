@@ -35,6 +35,12 @@ public class User {
             columnDefinition = "TEXT")
     private String publicKeyEnc;
 
+    /** Soft delete: un cont dezactivat nu se mai poate autentifica și nu mai poate primi task-uri,
+     *  dar istoricul (task-uri, delegări, audit) rămâne consistent. */
+    @Column(name = "active", nullable = false, columnDefinition = "boolean not null default true")
+    @Builder.Default
+    private boolean active = true;
+
     @Column(name = "public_key_sign",
             nullable = false,
             columnDefinition = "TEXT")

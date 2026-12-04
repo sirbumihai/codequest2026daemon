@@ -11,5 +11,7 @@ public enum AuditAction {
     DELEGATE_TASK,
     UPDATE_TASK_STATUS,
     CLOSE_TASK,
-    ACCESS_DENIED
+    ACCESS_DENIED,
+    CHANGE_ROLE,
+    DEACTIVATE_USER
 }

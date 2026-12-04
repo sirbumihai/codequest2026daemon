@@ -30,6 +30,7 @@ public class GroupService {
     private void manage(User actor,Group g) { require(actor.getRole()==Role.ADMIN || (actor.getRole()==Role.MANAGER && actor.getId().equals(g.getManager().getId())),HttpStatus.FORBIDDEN,"Group manager required"); }
     @Transactional public GroupView add(String name,UUID id,UUID userId) {
         User actor=access.actor(name); Group g=group(id); manage(actor,g); User u=access.user(userId);
+        require(u.isActive(),HttpStatus.CONFLICT,"User is deactivated");
         require(!members.existsById(new GroupMemberId(id,userId)),HttpStatus.CONFLICT,"Already a member");
         members.save(new GroupMember(new GroupMemberId(id,userId),g,u)); audit.record(actor,AuditAction.ADD_GROUP_MEMBER,id); return view(g);
     }

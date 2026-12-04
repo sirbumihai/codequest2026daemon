@@ -9,7 +9,7 @@ import com.Daemon.TaskAppEncryption.enums.TaskStatus;
 import com.Daemon.TaskAppEncryption.enums.AuditAction;
 public final class ApiModels {
     private ApiModels() {}
-    public record PublicUser(UUID id, String username, Role role, String publicKeyEnc, String publicKeySign) {}
+    public record PublicUser(UUID id, String username, Role role, String publicKeyEnc, String publicKeySign, boolean active) {}
     public record RoleRequest(@NotNull Role role) {}
     public record GroupRequest(@NotBlank @Size(max=100) String name, UUID managerId) {}
     public record GroupView(UUID id, String name, UUID managerId, List<PublicUser> members) {}

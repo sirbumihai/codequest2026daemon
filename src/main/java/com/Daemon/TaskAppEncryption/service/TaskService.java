@@ -29,11 +29,18 @@ public class TaskService {
     private TaskKey ownKey(Task t,User u) { return keys.findById(new TaskKeyId(t.getId(),u.getId())).orElseThrow(()->error(HttpStatus.FORBIDDEN,"Not a task participant")); }
     private TaskView view(TaskKey k) { Task t=k.getTask(); return new TaskView(t.getId(),t.getCreator().getId(),t.getEncryptedPayload(),t.getIvNonce(),t.getAuthTag(),t.getSignature(),t.getStatus(),t.getCreatedAt(),k.getEncryptedTek()); }
     private record Destination(User user,Group group,List<User> users) {}
+    /** Ierarhia rolurilor: un task se poate aloca/delega doar către același nivel sau mai jos. */
+    private static int rank(Role r) { return switch(r) { case USER -> 0; case MANAGER -> 1; case ADMIN -> 2; }; }
+    private void requireAllowedRecipients(User actor,Destination d) {
+        for(User u:d.users()) {
+            require(rank(u.getRole())<=rank(actor.getRole()),HttpStatus.FORBIDDEN,"Cannot assign tasks to a higher role: "+u.getUsername());
+        }
+    }
     private Destination resolve(Recipient r) {
         require((r.userId()==null)!=(r.groupId()==null),HttpStatus.BAD_REQUEST,"Specify exactly one recipient");
-        if(r.userId()!=null) { User u=access.user(r.userId()); return new Destination(u,null,List.of(u)); }
+        if(r.userId()!=null) { User u=access.user(r.userId()); require(u.isActive(),HttpStatus.CONFLICT,"User is deactivated"); return new Destination(u,null,List.of(u)); }
         Group g=groups.group(r.groupId());
-        List<User> users=members.findAllByGroup_Id(g.getId()).stream().map(GroupMember::getUser).toList();
+        List<User> users=members.findAllByGroup_Id(g.getId()).stream().map(GroupMember::getUser).filter(User::isActive).toList();
         require(!users.isEmpty(),HttpStatus.BAD_REQUEST,"Empty group"); return new Destination(null,g,users);
     }
     private Map<UUID,String> validateKeys(List<WrappedKey> input,Set<UUID> expected) {
@@ -60,6 +67,7 @@ public class TaskService {
         Destination d=resolve(r.recipient());
         if(d.group()!=null) d=new Destination(null,d.group(),d.users().stream().filter(u->!u.getId().equals(actor.getId())).toList());
         require(!d.users().isEmpty(),HttpStatus.BAD_REQUEST,"No new recipients");
+        requireAllowedRecipients(actor,d);
         Set<UUID> expected=new HashSet<>(); expected.add(actor.getId());
         for(User u:d.users()) require(expected.add(u.getId()),HttpStatus.BAD_REQUEST,"Creator cannot assign to self");
         Map<UUID,String> map=validateKeys(r.keys(),expected);
@@ -73,7 +81,7 @@ public class TaskService {
         require(parent.getTask().getId().equals(id),HttpStatus.BAD_REQUEST,"Parent belongs to another task");
         require(recipients.existsByAssignment_IdAndUser_Id(parent.getId(),actor.getId()),HttpStatus.FORBIDDEN,"Only recipient of parent may delegate");
         require(parent.getDepth()<3,HttpStatus.CONFLICT,"Maximum depth reached");
-        Destination d=resolve(r.recipient()); Set<UUID> expected=new HashSet<>();
+        Destination d=resolve(r.recipient()); requireAllowedRecipients(actor,d); Set<UUID> expected=new HashSet<>();
         for(User u:d.users()) {
             require(!keys.existsById(new TaskKeyId(id,u.getId())) && !recipients.existsByTask_IdAndUser_Id(id,u.getId()),HttpStatus.CONFLICT,"Recipient already has task"); expected.add(u.getId());
         }
@@ -89,6 +97,8 @@ public class TaskService {
     }
     @Transactional public TaskView status(String name,UUID id,TaskStatus next) {
         User actor=access.actor(name); Task t=locked(id); TaskKey key=ownKey(t,actor); TaskStatus old=t.getStatus();
+        // Statusul îl schimbă doar cine a PRIMIT task-ul (destinatarii), nu creatorul/managerul care l-a alocat.
+        require(recipients.existsByTask_IdAndUser_Id(id,actor.getId()),HttpStatus.FORBIDDEN,"Only assignees can change the task status");
         if(old==next) return view(key);
         require((old==TaskStatus.OPEN && next==TaskStatus.PENDING) || (old==TaskStatus.PENDING && next==TaskStatus.CLOSED),HttpStatus.CONFLICT,"Allowed transitions: OPEN -> PENDING -> CLOSED");
         t.setStatus(next);
